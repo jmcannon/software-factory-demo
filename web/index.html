@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Software Factory</title>
+  <link rel="icon" href="assets/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>window.tailwind || document.write('<script src="vendor/tailwind.js"><\/script>')</script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script>window.echarts || document.write('<script src="vendor/echarts.min.js"><\/script>')</script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body x-data="app" class="h-screen overflow-hidden">
+<div class="flex h-full">
+  <!-- nav rail -->
+  <aside class="w-56 flex-none border-r bd flex flex-col p-3" style="background:var(--surface)">
+    <a href="#/floor" class="flex items-center gap-2.5 px-2 pt-2 pb-5">
+      <img src="assets/logo.svg" alt="" class="h-8 w-8" onerror="this.style.display='none'">
+      <div class="text-[16px] font-extrabold tracking-tight whitespace-nowrap">Software Factory</div>
+    </a>
+    <nav class="nav flex flex-col gap-0.5">
+      <template x-for="n in NAV" :key="n.id">
+        <a :href="'#/' + n.id" :class="{ on: route.name === n.id }"><span x-html="n.icon"></span><span x-text="n.label"></span></a>
+      </template>
+    </nav>
+  </aside>
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- top bar -->
+    <header class="h-14 flex-none border-b bd flex items-center gap-3 px-5" style="background:var(--surface)">
+      <div class="text-[13px] muted whitespace-nowrap">Acme Corp <span class="mx-1">›</span> Commerce <span class="mx-1">›</span> <span style="color:var(--text)" class="font-semibold">Checkout Platform</span></div>
+      <div class="flex-1"></div>
+      <div class="seg" x-show="route.name !== 'about'"><template x-for="r in [[30,'30 days'],[90,'90 days'],[180,'6 months']]">
+        <button :class="{ on: range === r[0] }" @click="setRange(r[0])" x-text="r[1]"></button></template></div>
+      <span class="pill badge-sim" title="Generated from seed 42. No number in this UI is real.">● Simulated data</span>
+      <a href="#/about" class="btn-about" :class="{ on: route.name === 'about' }">✦ About this project</a>
+    </header>
+
+    <main x-ref="main" class="flex-1 overflow-auto px-6 pt-5 pb-28">
+      <template x-if="route.name !== 'about'"><div>
+      <div class="flex items-start justify-between mb-4">
+        <div><h1 class="text-xl font-bold tracking-tight" x-text="nav.label"></h1><div class="muted" x-text="nav.q"></div></div>
+        <button class="btn" @click="toggleExplain()" :style="explain ? 'border-color:var(--brand-accent);color:var(--brand-accent)' : ''">ⓘ How this works</button>
+      </div>
+      <section class="intro mb-5" :class="{ closed: !introOpen }">
+        <button class="intro-head" @click="toggleIntro()" :aria-expanded="introOpen">
+          <span class="intro-badge">?</span>
+          <span class="flex-1 min-w-0">
+            <span class="intro-eyebrow">What is this page?</span>
+            <span class="intro-title" x-text="intro.title"></span></span>
+          <span class="intro-toggle" x-text="introOpen ? 'Hide ▴' : 'Show ▾'"></span></button>
+        <div x-show="introOpen" class="intro-body">
+          <p class="intro-what" x-html="rich(intro.what)"></p>
+          <div class="intro-grid"><template x-for="(it, i) in intro.items" :key="it[0]">
+            <div class="intro-item"><span class="intro-num" x-text="i + 1"></span>
+              <div><div class="intro-lead" x-text="it[0]"></div><div class="intro-text" x-html="rich(it[1])"></div></div></div></template></div>
+          <div class="text-xs muted">For a guided tour of the screen itself, click <b style="color:var(--text)">ⓘ How this works</b> at the top right.</div>
+        </div>
+      </section>
+      </div></template>
+
+      <!-- 1. FACTORY FLOOR -->
+      <template x-if="route.name === 'floor'">
+        <div class="space-y-4">
+          <div data-hs="floor-kpis" class="grid grid-cols-5 gap-3">
+            <div class="card p-3"><div class="card-h">Changes per day <span class="help" tabindex="0" data-tip="Average number of changes merged per day over the last week.">?</span></div>
+              <div class="flex items-end justify-between mt-1"><div><div class="tile-num" x-num.f1="summary?.changes_week / 7"></div><div class="text-xs muted" x-text="(summary?.changes_week ?? '—') + ' merged this week'"></div></div>
+                <svg width="110" height="28"><polyline fill="none" stroke="var(--s1)" stroke-width="2" :points="summary ? spark(summary.spark.changes, 110) : ''"/></svg></div></div>
+            <div class="card p-3"><div class="card-h">Agent-authored <span class="help" tabindex="0" data-tip="Share of changes written by AI coding agents in the last 30 days.">?</span></div>
+              <div class="flex items-end justify-between mt-1"><div><div class="tile-num" x-num.pct="summary?.agent_share"></div><div class="text-xs muted">of changes, last 30 days</div></div>
+                <svg width="110" height="28"><polyline fill="none" stroke="var(--agent)" stroke-width="2" :points="summary ? spark(summary.spark.agent_share, 110) : ''"/></svg></div></div>
+            <div class="card p-3"><div class="card-h">Change failure rate <span class="help" tabindex="0" data-tip="Share of changes that later caused a slowdown, a revert or an incident, agents vs humans.">?</span></div>
+              <div class="flex items-end justify-between mt-1"><div><div class="flex items-baseline gap-2"><span class="tile-num" x-num.pct="summary?.cfr.agent"></span><span class="text-xs muted">agents</span></div>
+                <div class="text-xs muted"><span class="dot" style="background:var(--human)"></span> humans <span style="color:var(--text)" x-text="pct(summary?.cfr.human)"></span> · 30–120 days ago</div></div>
+                <svg width="90" height="28"><polyline fill="none" stroke="var(--agent)" stroke-width="2" :points="summary ? spark(summary.spark.cfr_agent, 90) : ''"/><polyline fill="none" stroke="var(--human)" stroke-width="1.5" :points="summary ? spark(summary.spark.cfr_human, 90) : ''"/></svg></div></div>
+            <div class="card p-3"><div class="card-h">Gate calibration error <span class="help" tabindex="0" data-tip="How far the gate&#39;s risk predictions sit from what actually happened. Lower is better.">?</span></div>
+              <div class="flex items-end justify-between mt-1"><div><div class="tile-num" x-num.p3="summary?.ece"></div><div class="text-xs muted">ECE, gate v2 · v1 was <span x-text="summary?.ece_v1?.toFixed(3)"></span></div></div>
+                <svg width="90" height="28"><polyline fill="none" stroke="var(--brand-accent)" stroke-width="2" :points="summary ? spark(summary.spark.calib_gap, 90) : ''"/></svg></div></div>
+            <div class="card p-3"><div class="card-h">Cost per good change <span class="help" tabindex="0" data-tip="AI token and testing spend divided by the changes that stayed clean for 30 days.">?</span></div>
+              <div class="flex items-end justify-between mt-1"><div><div class="tile-num" x-num.money="summary?.cost_per_good"></div><div class="text-xs muted">tokens + evals ÷ clean at 30 days</div></div>
+                <svg width="90" height="28"><polyline fill="none" stroke="var(--s3)" stroke-width="2" :points="summary ? spark(summary.spark.cost, 90) : ''"/></svg></div></div>
+          </div>
+          <div class="grid gap-4" style="grid-template-columns: 1fr 300px">
+            <div data-hs="floor-pipe" class="grid grid-cols-6 gap-2">
+              <template x-for="(s, i) in (meta?.stages || [])" :key="s">
+                <div class="card p-2 flex flex-col gap-2 min-h-[460px]" :data-hs="i === 3 ? 'floor-gate' : null" :style="i === 3 ? 'border-color:color-mix(in srgb, var(--brand-primary) 45%, var(--border))' : ''">
+                  <div class="flex justify-between items-center px-1"><span class="text-xs font-semibold"><span x-text="s"></span> <span class="help" tabindex="0" :data-tip="STAGE_TIPS[i]">?</span></span><span class="text-xs muted mono" x-text="cards(i).length"></span></div>
+                  <template x-if="!floor"><div class="skel h-24"></div></template>
+                  <template x-for="c in cards(i)" :key="c.id">
+                    <div class="fcard cursor-pointer" :class="{ hero: c.hero, blocked: !!c.tag }" @click="location.hash = link(c.id)">
+                      <div class="flex items-center justify-between"><span class="chip" x-text="c.id"></span>
+                        <svg width="24" height="24" viewBox="0 0 24 24" :title="c.risk"><circle cx="12" cy="12" r="9" stroke="var(--border)" stroke-width="3" fill="none"/>
+                          <circle cx="12" cy="12" r="9" :stroke="riskColor(c.stage >= 2 ? c.risk : null)" stroke-width="3" fill="none" :stroke-dasharray="ring(c.stage >= 2 ? c.risk || 0 : 0)" transform="rotate(-90 12 12)" stroke-linecap="round"/></svg></div>
+                      <div class="text-xs mt-1 leading-4 line-clamp-2" x-text="c.title"></div>
+                      <div class="flex items-center gap-1.5 mt-1.5"><span class="w-5 h-5 flex-none rounded-full grid place-items-center text-[10px] font-bold text-white" :style="'background:' + acolor(c.author)" :title="short(c.author)" x-text="initials(c.author)"></span>
+                        <span class="text-[11px] muted truncate" x-text="c.services.join(', ')"></span></div>
+                      <div class="flex gap-1 mt-1.5" x-show="c.dots.length"><template x-for="d in c.dots"><span class="dot" :class="'st-' + d"></span></template></div>
+                      <div x-show="c.tag" class="pill mt-1.5 f-incident" x-text="'✕ ' + c.tag"></div>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+            <div data-hs="floor-feed" class="card p-3 flex flex-col max-h-[560px]"><div class="card-h mb-2">Recent events <span class="help" tabindex="0" data-tip="The latest pipeline events. Red rows are blocked changes and incidents.">?</span></div>
+              <div class="overflow-auto space-y-1 flex-1"><template x-for="(e, k) in feed" :key="k + e.text">
+                <div class="text-xs px-2 py-1.5 rounded leading-5" :class="{ 'feed-bad': e.level === 'bad' }" x-html="linkify(e.text)"></div></template></div></div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 2. CHANGE SCORECARD -->
+      <template x-if="route.name === 'changes'">
+        <div class="space-y-4">
+          <div class="flex gap-2 items-center"><input list="recent" x-model="jump" @keydown.enter="goJump()" placeholder="Open a change, e.g. PR-4127" class="btn w-64 mono" style="background:var(--surface)">
+            <datalist id="recent"><template x-for="id in ['PR-4318', 'PR-4127', 'PR-4203', ...(meta?.recent || [])]"><option :value="id"></option></template></datalist>
+            <button class="btn" @click="goJump()">Open</button>
+            <span class="text-xs muted ml-2">Story changes: <a class="chip" href="#/changes/PR-4318">PR-4318</a> <a class="chip" href="#/changes/PR-4127">PR-4127</a> <a class="chip" href="#/changes/PR-4203">PR-4203</a></span></div>
+          <template x-if="!sc && !missing"><div class="space-y-3"><div class="skel h-32"></div><div class="skel h-64"></div></div></template>
+          <template x-if="missing"><div class="card p-8 text-center space-y-2"><div class="text-lg font-semibold"><span class="mono" x-text="missing"></span> isn't in this simulation</div>
+            <div class="muted">Try one of the story changes above, or pick a recent change from the list.</div></div></template>
+          <template x-if="sc && !missing">
+            <div class="space-y-4">
+              <div data-hs="sc-head" class="card p-4 grid gap-6" style="grid-template-columns: 1fr 420px">
+                <div class="space-y-3">
+                  <div class="flex items-center gap-2 flex-wrap"><span class="chip text-sm" x-text="sc.id"></span>
+                    <span class="pill f-pending" x-show="sc.stage" x-text="sc.stage"></span><span class="pill" :class="'f-' + sc.fate" x-text="FATE[sc.fate]"></span>
+                    <template x-if="sc.incident"><a class="chip" :href="link(sc.incident)" x-text="sc.incident"></a></template></div>
+                  <h2 class="text-lg font-semibold" x-text="sc.title"></h2>
+                  <div class="flex items-center gap-2 text-sm"><span class="w-6 h-6 rounded-full grid place-items-center text-[11px] font-bold text-white" :style="'background:' + acolor(sc.author)" x-text="initials(sc.author)"></span>
+                    <span x-text="short(sc.author)"></span><span class="muted" x-text="meta?.authors[sc.author]?.model ? '· ' + meta.authors[sc.author].model + ' · ' + meta.authors[sc.author].specialty : '· human engineer'"></span></div>
+                  <div class="flex gap-2 flex-wrap text-xs items-center"><span class="muted">Touches</span><template x-for="s in sc.services"><span class="chip" x-text="s"></span></template>
+                    <span class="muted ml-2">Can break</span><template x-for="s in sc.affected"><span class="chip" x-text="s"></span></template><span class="pill f-pending" x-text="sc.tier + ' tier'"></span></div>
+                  <div class="flex gap-2 flex-wrap text-xs items-center" x-show="Object.keys(sc.trust).length"><span class="muted">Trust</span>
+                    <template x-for="[s, l] in Object.entries(sc.trust)"><span class="flex items-center gap-1"><span class="lvl" :class="'lvl-' + l" x-text="'L' + l"></span><span x-text="(meta?.levels[l] || '') + ' on ' + s"></span></span></template></div>
+                  <div class="text-xs muted">+<span x-text="sc.added"></span> −<span x-text="sc.removed"></span> · coverage <span x-text="(sc.coverage_delta > 0 ? '+' : '') + sc.coverage_delta + 'pp'"></span> · complexity <span x-text="(sc.complexity_delta > 0 ? '+' : '') + sc.complexity_delta"></span>
+                    · <span x-text="sc.tokens.toLocaleString()"></span> tokens ($<span x-text="sc.gen_cost.toFixed(2)"></span>) · evals $<span x-text="sc.eval_cost.toFixed(2)"></span>
+                    <template x-if="sc.blocked_by"><span> · an earlier attempt was blocked by <span x-html="linkify(sc.blocked_by)"></span></span></template></div>
+                </div>
+                <div class="surface2 rounded-lg p-4 space-y-2">
+                  <div class="card-h">Gate decision <span class="help" tabindex="0" data-tip="What the gate decided, the policy rule that fired, and its explanation.">?</span></div>
+                  <template x-if="!sc.gate"><div class="muted">Evals running, no decision yet…</div></template>
+                  <template x-if="sc.gate"><div class="space-y-2">
+                    <div class="text-2xl font-bold" :class="'d-' + sc.gate.decision" x-text="DECISION[sc.gate.decision]"></div>
+                    <div class="text-sm leading-5" x-html="linkify(sc.gate.explanation)"></div>
+                    <div class="text-[11px] muted">Rule that fired: <span class="mono" x-text="sc.gate.rule"></span> · gate <span x-text="sc.gate.version"></span></div>
+                    <pre class="text-[11px] p-2 rounded card overflow-auto" x-text="sc.gate.rule_yaml"></pre>
+                    <div class="text-xs" x-show="sc.approved_by" x-text="'Approved by ' + sc.approved_by"></div>
+                    <template x-if="sc.previous_gate"><div class="text-xs rounded-md p-2.5 leading-5" style="border:1px solid color-mix(in srgb, var(--bad) 45%, transparent);background:color-mix(in srgb, var(--bad) 8%, transparent)">
+                      <span class="font-semibold d-block">First attempt: ✕ Blocked</span> <span class="muted">(rule <span class="mono" x-text="sc.previous_gate.rule"></span>)</span><br>
+                      <span x-html="linkify(sc.previous_gate.explanation)"></span></div></template></div></template>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-4">
+                <div data-hs="sc-risk" class="card p-4 space-y-3">
+                  <div class="card-h">Risk score <span class="help" tabindex="0" data-tip="Predicted chance this change causes a bad outcome, with a confidence band.">?</span></div>
+                  <template x-if="!sc.gate"><div class="skel h-24"></div></template>
+                  <template x-if="sc.gate"><div class="space-y-3">
+                    <div class="flex items-baseline gap-3"><span class="tile-num text-4xl" x-num.p2="sc.gate.p_bad"></span><span class="muted">P(bad) · <span x-text="Math.round((1 - sc.gate.p_bad) * 100) + '% safe'"></span></span></div>
+                    <div class="relative h-6 rounded" style="background:var(--surface-2)">
+                      <div class="absolute h-full rounded" :style="`left:${gauge().lo}%;width:${gauge().hi - gauge().lo}%;background:color-mix(in srgb, var(--brand-accent) 30%, transparent)`"></div>
+                      <div class="absolute top-0 h-full w-0.5" :style="`left:${gauge().thr}%;background:var(--warn)`"></div>
+                      <div class="absolute -top-1 w-1.5 h-8 rounded" :style="`left:calc(${gauge().p}% - 3px);background:var(--text)`"></div></div>
+                    <div class="flex justify-between text-[11px] muted"><span>0</span><span style="color:var(--warn)" x-text="'auto-merge threshold ' + gauge().thrv"></span><span x-text="gauge().max.toFixed(2)"></span></div>
+                    <div class="text-xs muted">Confidence band <span class="mono" style="color:var(--text)" x-text="sc.gate.band[0].toFixed(2) + '–' + sc.gate.band[1].toFixed(2)"></span>: observed bad rate (90% interval) of the v2 calibration bin this score lands in.</div>
+                    <div class="card-h pt-1">What moved it, vs the fleet average <span class="help" tabindex="0" data-tip="How much each check pushed the risk up (right) or down (left) compared with an average change.">?</span></div><div id="contrib" class="h-[92px]"></div></div></template>
+                </div>
+                <div data-hs="sc-evals" class="card p-4 col-span-2"><div class="flex justify-between"><div class="card-h">Evaluators <span class="help" tabindex="0" data-tip="The seven automated checks run before merge. Click a row to see findings and details.">?</span></div><div class="text-[11px] muted">status · score · duration · cost</div></div>
+                  <template x-for="e in evalsSorted" :key="e.evaluator">
+                    <div class="border-b bd py-2">
+                      <div class="flex items-center gap-3 cursor-pointer" @click="toggle(e.evaluator)">
+                        <span class="dot" :class="'st-' + e.status"></span><span class="flex-1 font-medium text-[13px]" x-text="EVAL_NAMES[e.evaluator]"></span>
+                        <span class="pill" :class="{ pass: 'f-clean', warn: 'f-reworked', fail: 'f-incident' }[e.status] || 'f-pending'" x-text="e.status"></span>
+                        <span class="mono text-xs w-10 text-right" x-text="e.status === 'queued' || e.status === 'skip' ? '—' : e.score.toFixed(2)"></span>
+                        <span class="mono text-xs w-12 text-right muted" x-text="e.duration_s < 60 ? e.duration_s + 's' : (e.duration_s / 60).toFixed(1) + 'm'"></span>
+                        <span class="mono text-xs w-12 text-right muted" x-text="'$' + e.cost.toFixed(2)"></span><span class="muted text-xs w-3" x-text="expanded[e.evaluator] ? '▾' : '▸'"></span></div>
+                      <div x-show="expanded[e.evaluator] || e.status === 'fail'" class="pl-5 pt-2 text-xs space-y-1.5">
+                        <template x-for="f in e.findings"><div class="flex gap-2 items-start"><span class="pill" :class="{ high: 'f-incident', medium: 'f-reworked', low: 'f-pending' }[f.severity]" x-text="f.severity"></span>
+                          <span class="mono muted" x-text="f.file + ':' + f.line"></span><span class="flex-1" x-html="linkify(f.message)"></span><span class="muted" x-show="f.dismissed_by" x-text="'dismissed by ' + f.dismissed_by"></span></div></template>
+                        <template x-if="e.evaluator === 'regression'"><div class="space-y-1"><template x-for="r in sc.regression_evals"><div class="flex gap-2 items-center"><a class="chip" :href="link(r.id)" x-text="r.id"></a><span class="muted">from</span><a class="chip" :href="link(r.incident)" x-text="r.incident"></a><span x-text="r.description"></span></div></template>
+                          <div class="muted" x-show="!sc.regression_evals.length">No incident-derived evals cover these services.</div></div></template>
+                        <template x-if="e.evaluator === 'tests'"><div class="muted">Failures: <span x-text="e.detail.unweighted"></span>, flake-aware penalty <span style="color:var(--text)" x-text="e.detail.weighted"></span>
+                          <template x-for="t in e.detail.failed"><div class="mono" x-text="t[0] + ' · flake ' + Math.round(t[1] * 100) + '% · weight ' + (1 - t[1]).toFixed(2)"></div></template></div></template>
+                        <template x-if="e.evaluator === 'llm_review' && e.detail.rubric"><div class="flex gap-3"><template x-for="[k, v] in Object.entries(e.detail.rubric)"><span><span class="muted" x-text="k.replace('_', ' ')"></span> <b x-text="v + '/5'"></b></span></template></div></template>
+                        <template x-if="e.evaluator === 'blast'"><div class="muted">Dependents: <span x-text="e.detail.dependents.join(', ') || 'none'"></span> · traffic share <span x-text="pct(e.detail.traffic_share, 0)"></span> · <span x-text="e.detail.tier"></span> tier</div></template>
+                        <div class="muted">Signal <span class="mono" x-text="(e.signal > 0 ? '+' : '') + e.signal.toFixed(2)"></span> logit vs fleet average</div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                <div class="card p-4"><div class="card-h mb-2">Diff, with review comments <span class="help" tabindex="0" data-tip="The code change itself, with comments left by the automated reviewers.">?</span></div>
+                  <div class="mono text-[12px] rounded overflow-hidden border bd"><template x-for="d in sc.diff"><div>
+                    <div class="px-2 whitespace-pre" :class="{ '+': 'diff-add', '-': 'diff-del', '@@': 'diff-hdr py-1' }[d.t]" x-text="(d.t === '@@' ? '' : d.t + ' ') + d.text"></div>
+                    <template x-if="d.comment"><div class="mx-2 my-1 p-2 rounded text-[11px] font-sans" :style="'border-left:3px solid ' + (d.comment.severity === 'high' ? 'var(--bad)' : 'var(--warn)') + ';background:var(--surface-2)'">
+                      <b x-text="EVAL_NAMES[d.comment.evaluator]"></b> · <span x-html="linkify(d.comment.text)"></span></div></template></div></template></div></div>
+                <div data-hs="sc-similar" class="card p-4"><div class="card-h mb-2">Similar past changes, and what happened to them <span class="help" tabindex="0" data-tip="The most similar earlier changes and their actual outcomes: history as evidence.">?</span></div>
+                  <div class="space-y-2"><template x-for="s in sc.similar" :key="s.id">
+                    <a :href="link(s.id)" class="flex items-center gap-3 p-2 rounded surface2 hover:opacity-90"><span class="chip" x-text="s.id"></span><span class="text-xs flex-1 truncate" x-text="s.title + ' · ' + short(s.author)"></span>
+                      <span class="mono text-xs muted" x-text="'sim ' + s.similarity.toFixed(2)"></span><span class="pill" :class="'f-' + s.fate" x-text="FATE[s.fate]"></span></a></template></div></div>
+              </div>
+              <template x-if="sc.deployment"><div class="card p-4 grid gap-6" style="grid-template-columns: 1fr 1.4fr">
+                <div><div class="card-h mb-3">Rollout · <span x-text="sc.deployment.strategy.replace('_', ' ')"></span> <span class="help" tabindex="0" data-tip="How the change is released to users step by step, and whether the health checks passed.">?</span></div>
+                  <div class="flex items-center"><template x-for="(p, k) in (sc.deployment.strategy === 'flag_rollout' ? [1, 10, 50, 100] : [10, 100])">
+                    <div class="flex items-center"><div class="w-12 h-12 rounded-full grid place-items-center text-xs font-bold border-2" :style="sc.deployment.steps.some(s => s[0] === p) ? 'background:var(--brand-primary);border-color:var(--brand-primary);color:#fff' : 'border-color:var(--border)'" x-text="p + '%'"></div>
+                      <div x-show="k < (sc.deployment.strategy === 'flag_rollout' ? 3 : 1)" class="w-8 h-0.5" style="background:var(--border)"></div></div></template></div>
+                  <div class="text-xs muted mt-3">Verifying <span x-text="sc.deployment.verify.join(', ').replaceAll('_', ' ')"></span> · <b :class="sc.deployment.verification === 'rolled_back' ? 'd-block' : ''" x-text="sc.deployment.verification.replace('_', ' ')"></b></div></div>
+                <div><div class="card-h mb-3">Business impact · exposed vs control cohort, 95% interval <span class="help" tabindex="0" data-tip="Measured effect on key metrics, users with the change vs without. Significant means the effect is real, not noise.">?</span></div>
+                  <div class="grid grid-cols-3 gap-2"><template x-for="k in sc.kpis"><div class="surface2 rounded p-3">
+                    <div class="text-[11px] muted" x-text="k.metric.replace('_', ' ')"></div><div class="text-xl font-bold" x-text="signed(k.delta, k.unit, k.unit === 'ms' ? 0 : 2)"></div>
+                    <div class="text-[11px] muted mono" x-text="'[' + k.lo.toFixed(k.unit === 'ms' ? 0 : 2) + ', ' + k.hi.toFixed(k.unit === 'ms' ? 0 : 2) + ']'"></div>
+                    <span class="pill mt-1" :class="k.significant ? ((k.delta < 0) === (k.good_when === 'down') ? 'f-clean' : 'f-reverted') : 'f-pending'" x-text="k.significant ? 'significant' : 'not yet significant'"></span></div></template>
+                    <div x-show="!sc.kpis.length" class="text-xs muted col-span-3">Waiting for enough exposure…</div></div></div>
+              </div></template>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- 3. OUTCOMES -->
+      <template x-if="route.name === 'outcomes'">
+        <div class="space-y-4">
+          <template x-if="!out"><div class="grid grid-cols-2 gap-4"><div class="skel h-72"></div><div class="skel h-72"></div></div></template>
+          <template x-if="out"><div class="space-y-4">
+            <div class="flex gap-2 items-center text-xs flex-wrap"><span class="muted" x-text="'Fate mix · cohort merged ' + (-out.cohort[0]) + '–30 days ago (fates are final after 30 days):'"></span>
+              <template x-for="[f, n] in Object.entries(out.mix)"><span class="pill" :class="'f-' + f" x-text="FATE[f] + ' ' + pct(n / Object.values(out.mix).reduce((a, b) => a + b, 0))"></span></template></div>
+            <div class="grid grid-cols-2 gap-4">
+              <div data-hs="oc-funnel" class="card p-4"><div class="flex justify-between items-center"><div class="card-h">Fate funnel <span class="help" tabindex="0" data-tip="How many merged changes stayed healthy at 7 days, at 30 days, and needed no rework at all.">?</span></div>
+                <div class="seg"><button :class="{ on: !split }" @click="split = false; $nextTick(() => drawOutcomes())">All</button><button :class="{ on: split }" @click="split = true; $nextTick(() => drawOutcomes())">Agents vs humans</button></div></div>
+                <div id="funnel" class="h-56 mt-2"></div></div>
+              <div data-hs="oc-survival" class="card p-4"><div class="card-h">Survival: share still clean, days after merge <span class="help" tabindex="0" data-tip="For each author, the share of changes still trouble-free N days after merge. Higher is better.">?</span></div><div id="survival" class="h-56 mt-2"></div></div>
+            </div>
+            <div class="card-h -mb-2">DORA metrics, agents vs humans <span class="help" tabindex="0" data-tip="The four standard measures of delivery speed (frequency, lead time) and stability (failure rate, time to restore).">?</span></div>
+            <div data-hs="oc-dora" class="grid grid-cols-4 gap-4"><template x-for="k in ['deploy_frequency', 'lead_time_h', 'change_failure_rate', 'time_to_restore_h']"><div class="card p-3"><div :id="'dora-' + k" class="h-44"></div></div></template></div>
+            <div class="grid grid-cols-2 gap-4">
+              <div data-hs="oc-attr" class="card p-4"><div class="card-h mb-2">Per-change KPI attribution: biggest significant deltas <span class="help" tabindex="0" data-tip="Changes with the biggest measured effect on latency, errors or business metrics, good and bad.">?</span></div>
+                <table class="t w-full text-xs"><thead><tr><th>Change</th><th>Metric</th><th class="text-right">Delta</th><th class="text-right">95% interval</th></tr></thead>
+                  <tbody><template x-for="r in [...out.attribution.positive, ...out.attribution.negative]"><tr>
+                    <td><a class="chip" :href="link(r.change)" x-text="r.change"></a> <span class="muted" x-text="r.service"></span></td><td x-text="r.metric.replace('_', ' ')"></td>
+                    <td class="text-right font-semibold" :class="r.good ? 'd-auto_merge' : 'd-block'" x-text="(r.good ? '▲ ' : '▼ ') + signed(r.delta, r.unit, r.unit === 'ms' ? 0 : 2)"></td>
+                    <td class="text-right mono muted" x-text="'[' + r.lo.toFixed(r.unit === 'ms' ? 0 : 2) + ', ' + r.hi.toFixed(r.unit === 'ms' ? 0 : 2) + ']'"></td></tr></template></tbody></table></div>
+              <div class="space-y-4">
+                <div class="card p-4"><div class="flex justify-between"><div class="card-h">Cost per good change, weekly <span class="help" tabindex="0" data-tip="Weekly AI and testing spend per change that stayed clean, agents vs humans.">?</span></div>
+                  <div class="text-xs muted">agents <b style="color:var(--text)" x-text="'$' + out.cost_per_good.agent"></b> · humans <b style="color:var(--text)" x-text="'$' + out.cost_per_good.human"></b> (tokens + evals; excludes engineer time)</div></div><div id="cost" class="h-40"></div></div>
+                <div class="card p-4"><div class="card-h">p95 latency, payments-svc · pins mark changes with significant attributed deltas <span class="help" tabindex="0" data-tip="Daily response time for payments-svc. Pins mark individual changes that measurably moved it.">?</span></div><div id="kpi" class="h-40"></div></div>
+              </div>
+            </div>
+          </div></template>
+        </div>
+      </template>
+
+      <!-- 4. EVAL THE EVALS -->
+      <template x-if="route.name === 'evals'">
+        <div class="space-y-4">
+          <template x-if="!cal"><div class="skel h-96"></div></template>
+          <template x-if="cal"><div class="space-y-4">
+            <div class="grid grid-cols-3 gap-4">
+              <div data-hs="ev-rel" class="card p-4 col-span-2"><div class="flex justify-between items-baseline"><div class="card-h">Reliability diagram: predicted risk vs what production did <span class="help" tabindex="0" data-tip="Predicted risk vs observed failure rate. Points on the diagonal mean the gate&#39;s predictions are honest.">?</span></div><div class="text-xs muted">point size = changes in the bin · bins under 5 changes hidden</div></div>
+                <div class="mt-2 px-3 py-2 rounded text-sm font-semibold" style="background:color-mix(in srgb, var(--brand-accent) 14%, transparent);border-left:3px solid var(--brand-accent)" x-text="cal.callout"></div>
+                <div id="reliability" class="h-[420px]"></div></div>
+              <div data-hs="ev-scores" class="space-y-4">
+                <template x-for="[k, label, note, tip] in [['brier', 'Brier score', 'mean squared gap between P(bad) and outcome', 'Average squared gap between each predicted risk and what actually happened. Lower is better.'], ['ece', 'Expected calibration error', 'weighted gap between predicted and observed, per bin', 'Average gap between predicted and observed failure rates across risk buckets. Lower is better.']]">
+                  <div class="card p-4"><div class="card-h"><span x-text="label"></span> <span class="help" tabindex="0" :data-tip="tip">?</span></div><div class="flex items-end gap-4 mt-2">
+                    <div><div class="text-[11px] muted">gate v1</div><div class="text-2xl font-bold muted mono" x-text="cal.v1[k].toFixed(3)"></div></div><div class="text-xl muted pb-1">→</div>
+                    <div><div class="text-[11px]" style="color:var(--brand-accent)">gate v2</div><div class="tile-num mono" x-num.p3="cal.v2[k]"></div></div>
+                    <span class="pill f-clean ml-auto mb-1.5" x-text="'▼ ' + improve(cal.v1[k], cal.v2[k]) + '% better'"></span></div>
+                    <div class="text-[11px] muted mt-1" x-text="note + ' · lower is better'"></div></div></template>
+                <div class="card p-4 text-xs leading-5"><div class="card-h mb-1">How v2 was recalibrated <span class="help" tabindex="0" data-tip="v2 rescales the gate&#39;s raw scores using the outcomes observed while v1 was live.">?</span></div>
+                  v2 maps the evaluators' raw score <span class="mono">L</span> through <span class="mono" x-text="'σ(' + cal.platt.a + '·L ' + (cal.platt.b < 0 ? '− ' : '+ ') + Math.abs(cal.platt.b) + ')'"></span>, fitted on the <span x-text="cal.v1.n"></span> fates observed under v1. v1 used a hand-tuned <span class="mono" x-text="'σ(' + cal.platt.v1[0] + '·L − ' + Math.abs(cal.platt.v1[1]) + ')'"></span>.</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div data-hs="ev-board" class="card p-4"><div class="card-h mb-2">Evaluator leaderboard · click a column to sort <span class="help" tabindex="0" data-tip="How well each automated check predicts bad changes, how often it raises false alarms, and what it costs.">?</span></div>
+                <table class="t w-full text-xs"><thead><tr><th>Evaluator</th>
+                  <template x-for="[k, l] in [['catch_rate', 'Catch rate'], ['noise_rate', 'Noise rate'], ['precision', 'Precision'], ['blocks', 'Blocks'], ['cost_per_catch', '$ / true catch']]">
+                    <th class="sort text-right" @click="sortBy(k)" x-text="l + (sort.key === k ? (sort.dir < 0 ? ' ↓' : ' ↑') : '')"></th></template></tr></thead>
+                  <tbody><template x-for="r in board" :key="r.id"><tr><td class="font-medium" x-text="r.name"></td>
+                    <td class="text-right"><div class="flex items-center justify-end gap-2"><div class="h-1.5 rounded" :style="`width:${r.catch_rate * 120}px;background:var(--good)`"></div><span x-text="pct(r.catch_rate)"></span></div></td>
+                    <td class="text-right" x-text="pct(r.noise_rate)"></td><td class="text-right" x-text="pct(r.precision)"></td><td class="text-right" x-text="r.blocks"></td>
+                    <td class="text-right mono" x-text="r.cost_per_catch == null ? '—' : '$' + r.cost_per_catch.toFixed(2)"></td></tr></template></tbody></table></div>
+              <div data-hs="ev-ignored" class="card p-4"><div class="card-h mb-2">Ignored, then bad: dismissed findings whose change later failed <span class="help" tabindex="0" data-tip="Warnings a human reviewer dismissed where the change later went bad.">?</span></div>
+                <div class="space-y-2"><template x-for="(d, k) in cal.dismissed" :key="d.change + k">
+                  <div class="p-2 rounded surface2 text-xs space-y-1" :style="k === 0 ? 'outline:1px solid var(--brand-accent)' : ''">
+                    <div class="flex items-center gap-2"><a class="chip" :href="link(d.change)" x-text="d.change"></a><span class="pill" :class="{ high: 'f-incident', medium: 'f-reworked', low: 'f-pending' }[d.severity]" x-text="d.severity"></span>
+                      <span class="muted" x-text="EVAL_NAMES[d.evaluator]"></span><span class="flex-1"></span><span class="pill" :class="'f-' + d.fate" x-text="FATE[d.fate]"></span><template x-if="d.incident"><a class="chip" :href="link(d.incident)" x-text="d.incident"></a></template></div>
+                    <div x-text="'“' + d.message + '”'"></div><div class="muted" x-text="'Dismissed by ' + d.dismissed_by + ' · authored by ' + short(d.author) + ' · ' + rel(d.day)"></div></div></template></div></div>
+            </div>
+          </div></template>
+        </div>
+      </template>
+
+      <!-- 5. TRUST LEDGER -->
+      <template x-if="route.name === 'trust'">
+        <div class="grid gap-4" style="grid-template-columns: minmax(0, 1fr) 360px">
+          <div class="space-y-4 min-w-0">
+            <div data-hs="tr-grid" class="card p-4 overflow-x-auto"><div class="card-h mb-2">Autonomy levels by agent and service <span class="help" tabindex="0" data-tip="Each agent&#39;s current level per service, with six months of history. Click a cell for details.">?</span></div><template x-if="!tr"><div class="skel h-64"></div></template>
+              <template x-if="tr"><table class="w-full"><thead><tr><th></th><template x-for="s in meta.grid"><th class="text-left text-xs font-semibold pb-2 px-2 w-[16%]"><div x-text="s"></div><div class="muted font-normal" x-text="meta.services[s].tier"></div></th></template></tr></thead>
+                <tbody><template x-for="row in tr.rows" :key="row.author"><tr>
+                  <td class="pr-3 py-2"><div class="flex items-center gap-2"><span class="w-7 h-7 rounded-full grid place-items-center text-xs font-bold text-white" :style="'background:' + acolor(row.author)" x-text="initials(row.author)"></span>
+                    <div><div class="font-semibold text-[13px]" x-text="row.author"></div><div class="text-[11px] muted" x-text="meta.authors[row.author].specialty"></div></div></div></td>
+                  <template x-for="c in row.cells"><td class="p-1"><div class="rounded-lg p-2 cursor-pointer border" @click="cell = [row.author, c.service]"
+                      :style="cell[0] === row.author && cell[1] === c.service ? 'border-color:var(--brand-accent);background:var(--surface-2)' : 'border-color:transparent'">
+                    <div class="flex items-center gap-2"><span class="lvl" :class="'lvl-' + c.level" x-text="'L' + c.level"></span><span class="text-xs truncate" x-text="meta.levels[c.level]"></span></div>
+                    <svg viewBox="0 0 110 26" preserveAspectRatio="none" class="mt-1 w-full h-[26px]"><polyline vector-effect="non-scaling-stroke" fill="none" stroke="var(--brand-primary)" stroke-width="2" :points="stepPts(c.series)"/></svg>
+                    <div class="text-[10px] muted" x-text="c.changes + ' changes · max L' + c.max"></div></div></td></template></tr></template></tbody></table></template></div>
+            <div data-hs="tr-rules" class="card p-4 grid grid-cols-2 gap-4 text-xs"><template x-if="tr"><div class="space-y-1.5"><div class="card-h mb-1">Rules · factory.yaml <span class="help" tabindex="0" data-tip="The thresholds for promotion and demotion, read from the policy file.">?</span></div>
+                <div><b>Promote</b> one level after ≥<span x-text="tr.rules.promote.min_changes"></span> changes in <span x-text="tr.rules.promote.window_days"></span> days with reverted+incident rate ≤ <span x-text="pct(tr.rules.promote.max_bad_rate, 0)"></span> and no sev ≤ <span x-text="tr.rules.promote.no_incident_sev_at_most"></span> incident</div>
+                <div><b>Demote</b> <span x-text="tr.rules.demote.levels"></span> levels on any incident of sev ≤ <span x-text="tr.rules.demote.on_incident_sev_at_most"></span></div>
+                <div><b>Max level</b> critical <span x-text="tr.rules.max_level.critical"></span> · standard <span x-text="tr.rules.max_level.standard"></span> · low <span x-text="tr.rules.max_level.low"></span></div></div></template>
+              <div class="space-y-1"><div class="card-h mb-1">Levels <span class="help" tabindex="0" data-tip="What an agent is allowed to do at each level.">?</span></div><template x-for="(l, k) in ['Propose only; a human approves every step', 'Merge after human review; rollout needs approval', 'Merge after human review; rollout is automatic', 'Auto-merge under the risk threshold; automatic rollout', 'Auto-merge and rollout, post-hoc review (not on critical)']">
+                <div class="flex gap-2"><span class="lvl" :class="'lvl-' + k" x-text="'L' + k"></span><b x-text="meta?.levels[k]"></b><span class="muted" x-text="l"></span></div></template></div></div>
+          </div>
+          <div data-hs="tr-detail" class="card p-4 self-start"><div class="card-h">Cell history <span class="help" tabindex="0" data-tip="Every level change for the selected agent and service, with the rule and the evidence.">?</span></div>
+            <div class="text-lg font-semibold mt-1" x-text="cell[0] + ' × ' + cell[1]"></div>
+            <div class="space-y-3 mt-3"><template x-for="e in cellEvents"><div class="p-3 rounded surface2 text-xs space-y-1.5">
+              <div class="flex items-center gap-2"><span class="lvl" :class="'lvl-' + e.from_level" x-text="'L' + e.from_level"></span><span>→</span><span class="lvl" :class="'lvl-' + e.to_level" x-text="'L' + e.to_level"></span>
+                <span class="pill" :class="e.to_level > e.from_level ? 'f-clean' : 'f-incident'" x-text="e.to_level > e.from_level ? '▲ promoted' : '▼ demoted'"></span><span class="ml-auto muted" x-text="date(e.day) + ' · ' + rel(e.day)"></span></div>
+              <div x-html="linkify(e.reason)"></div><div class="mono muted text-[11px]" x-text="e.evidence.rule"></div>
+              <div class="flex gap-3 muted" x-show="e.evidence.changes != null"><span x-text="'changes ' + e.evidence.changes"></span><span x-text="'bad ' + e.evidence.bad"></span><span x-text="'bad rate ' + pct(e.evidence.bad_rate)"></span><span x-text="'incidents ' + e.evidence.incidents"></span></div></div></template>
+              <div x-show="tr && !cellEvents.length" class="text-xs muted">No level changes in six months.</div></div></div>
+        </div>
+      </template>
+
+      <!-- 6. INCIDENT TO EVAL -->
+      <template x-if="route.name === 'incidents'">
+        <div class="space-y-4">
+          <div data-hs="in-stats" class="card p-4 flex items-center gap-8"><template x-if="incs"><div class="flex items-center gap-8 w-full">
+            <div><span class="text-sm muted">Regression evals generated from incidents</span> <span class="tile-num ml-2" x-num="incs.stats.generated"></span></div>
+            <div><span class="text-sm muted">Repeat incidents since</span> <span class="tile-num ml-2" style="color:var(--good)" x-num="incs.stats.repeat_incidents"></span></div>
+            <div><span class="text-sm muted">Bad changes those evals blocked before merge</span> <span class="tile-num ml-2" x-num="incs.stats.pre_merge_catches"></span></div></div></template></div>
+          <div class="grid gap-4" style="grid-template-columns: 380px 1fr">
+            <div data-hs="in-list" class="card p-2 max-h-[640px] overflow-auto"><div class="card-h px-2 pt-1 pb-2">Incidents <span class="help" tabindex="0" data-tip="All production incidents, newest first. Click one to open it.">?</span></div><template x-if="!incs"><div class="skel h-64"></div></template>
+              <template x-for="i in (incs?.incidents || [])" :key="i.id"><a :href="'#/incidents/' + i.id" class="block p-2 rounded text-xs space-y-1" :class="route.id === i.id ? 'surface2' : ''" :style="route.id === i.id ? 'box-shadow: inset 3px 0 0 var(--brand-accent)' : ''">
+                <div class="flex items-center gap-2"><span class="chip" x-text="i.id"></span><span class="pill" :class="i.sev <= 2 ? 'f-incident' : 'f-reworked'" x-text="'sev ' + i.sev"></span><span class="muted" x-text="i.service"></span><span class="ml-auto muted" x-text="rel(i.opened)"></span></div>
+                <div x-text="i.summary"></div><div class="flex gap-1"><template x-for="r in i.evals"><span class="chip" x-text="r"></span></template><span x-show="!i.evals.length" class="muted">no regression eval yet</span></div></a></template></div>
+            <div data-hs="in-detail" class="space-y-4"><template x-if="!inc"><div class="skel h-80"></div></template>
+              <template x-if="inc"><div class="space-y-4">
+                <div class="card p-4 space-y-3"><div class="flex items-center gap-2"><span class="chip text-sm" x-text="inc.id"></span><span class="pill" :class="inc.sev <= 2 ? 'f-incident' : 'f-reworked'" x-text="'sev ' + inc.sev"></span><span class="muted text-sm" x-text="inc.service + ' · ' + date(inc.opened) + ' · ' + Math.round((inc.resolved - inc.opened) * 1440) + ' min to restore'"></span></div>
+                  <h2 class="text-lg font-semibold" x-text="inc.summary"></h2>
+                  <div class="flex items-center gap-2 text-sm"><span class="muted">Root cause</span><a class="chip" :href="link(inc.change.id)" x-text="inc.change.id"></a><span x-text="inc.change.title"></span><span class="muted" x-text="'· ' + short(inc.author)"></span>
+                    <span class="muted">· gate said</span><span class="mono" x-text="'P(bad) ' + inc.change.p_bad.toFixed(2)"></span><span :class="'d-' + inc.change.decision" x-text="DECISION[inc.change.decision]"></span></div>
+                  <div class="grid grid-cols-2 gap-4">
+                    <div><div class="card-h mb-2">Timeline <span class="help" tabindex="0" data-tip="What happened, in order: rollout steps, alert, rollback and resolution.">?</span></div><template x-for="t in inc.timeline"><div class="flex gap-3 text-xs py-1">
+                      <span class="mono muted w-24" x-text="dayDate(t.day).toISOString().slice(5, 16).replace('T', ' ')"></span><span class="dot mt-1" :style="'background:' + ({ alert: 'var(--bad)', rollback: 'var(--warn)', resolved: 'var(--good)' }[t.kind] || 'var(--brand-primary)')"></span><span x-html="linkify(t.text)"></span></div></template></div>
+                    <div><div class="card-h mb-2">Failing trace <span class="help" tabindex="0" data-tip="The recorded requests that show the failure. This becomes the regression test.">?</span></div><pre class="text-[11px] p-3 rounded surface2 whitespace-pre-wrap leading-5" x-text="inc.trace.join('\n')"></pre></div></div></div>
+                <div data-hs="in-gen" class="card p-4 space-y-3"><div class="flex items-center justify-between"><div class="card-h">Regression evals from this incident <span class="help" tabindex="0" data-tip="Tests generated from this incident that every future change to the service must pass.">?</span></div>
+                  <button class="btn btn-primary" @click="generate()" :disabled="!!gen?.busy || inc.regs.length > 0" x-text="inc.regs.length ? '✓ Covered by ' + inc.regs.map(r => r.id).join(', ') : (gen?.busy ? 'Generating…' : '⚡ Generate regression eval')"></button></div>
+                  <template x-if="gen"><div class="space-y-1.5"><template x-for="(s, k) in (gen?.steps || [])"><div class="gen-step text-sm flex gap-2"><span class="pill f-clean" x-text="k + 1"></span><span x-html="linkify(s)"></span></div></template></div></template>
+                  <template x-for="r in inc.regs" :key="r.id"><div class="p-3 rounded surface2 space-y-1.5 gen-step" style="border-left:3px solid var(--brand-accent)">
+                    <div class="flex items-center gap-2"><span class="chip" x-text="r.id"></span><b x-text="r.description"></b><span class="ml-auto text-xs muted" x-text="'suite: ' + r.service"></span></div>
+                    <div class="text-xs muted" x-text="'Created by ' + r.created_by + ' · ' + (r.created === 0 ? 'just now' : date(r.created) + ' (' + rel(r.created) + ')') + ' · run ' + r.runs + ' times'"></div>
+                    <div class="text-xs flex gap-1 items-center" x-show="r.catches.length"><span class="muted">Caught</span><template x-for="c in r.catches"><a class="chip" :href="link(c)" x-text="c"></a></template></div></div></template>
+                  <div x-show="!inc.regs.length && !gen" class="text-xs muted">No eval yet. Nothing stops this failure from coming back.</div></div>
+              </div></template></div>
+          </div>
+        </div>
+      </template>
+
+      <!-- 7. POLICY -->
+      <template x-if="route.name === 'policy'">
+        <div class="grid gap-4" style="grid-template-columns: 1fr 400px">
+          <div data-hs="po-yaml" class="card p-0 overflow-hidden"><div class="flex justify-between px-4 py-2 border-b bd"><span class="card-h">factory.yaml · read-only <span class="help" tabindex="0" data-tip="The policy file that drives every decision in the factory. Read-only here.">?</span></span><span data-hs="po-badges" class="card-h">Fired · last 30 days <span class="help" tabindex="0" data-tip="How often each rule fired in the last 30 days. Click a badge to see the changes.">?</span></span></div>
+            <template x-if="!pol"><div class="skel h-96 m-4"></div></template>
+            <div class="yaml mono text-[12px] leading-6 py-2"><template x-for="l in yamlLines" :key="l.n"><div class="flex hover:bg-[var(--surface-2)] px-2">
+              <span class="w-8 text-right pr-3 muted select-none" x-text="l.n"></span><span class="flex-1 min-w-0 whitespace-pre overflow-hidden text-ellipsis" x-html="l.h"></span>
+              <span class="flex gap-1 flex-none"><template x-for="b in l.badges"><button class="pill font-sans" :class="badge === b ? 'f-clean' : 'f-pending'" @click="badge = badge === b ? null : b" x-text="b.count + ' ' + b.label"></button></template></span></div></template></div></div>
+          <div class="space-y-4">
+            <template x-if="badge"><div class="card p-4 space-y-2"><div class="flex justify-between"><div class="card-h" x-text="badge.count + ' ' + badge.label + ' · line ' + badge.line"></div><button class="muted text-xs" @click="badge = null">close ✕</button></div>
+              <div class="flex flex-wrap gap-1 max-h-48 overflow-auto"><template x-for="x in badge.items"><span x-html="linkify(x)" class="text-xs"></span></template></div></div></template>
+            <div data-hs="po-whatif" class="card p-4 space-y-3"><div class="card-h">What-if: critical-tier auto-merge threshold <span class="help" tabindex="0" data-tip="Replay six months of history with a different auto-merge threshold for critical services.">?</span></div>
+              <div class="flex items-center gap-3"><input type="range" min="0.01" max="0.30" step="0.01" x-model.number="threshold" @input="drawWhatif()" class="flex-1 accent-[var(--brand-accent)]">
+                <span class="mono text-lg font-bold w-14 text-right" x-text="threshold.toFixed(2)"></span></div>
+              <div class="text-xs muted">Replays six months of agent changes on critical services against <span class="mono">p_bad &lt; threshold</span> and trust ≥ 3. Live policy: 0.05.</div>
+              <div class="grid grid-cols-2 gap-3"><div class="surface2 rounded p-3"><div class="text-[11px] muted">Would have auto-merged</div><div class="tile-num" x-num="whatif(threshold).auto"></div></div>
+                <div class="surface2 rounded p-3"><div class="text-[11px] muted">…of which went bad</div><div class="tile-num" style="color:var(--bad)" x-num="whatif(threshold).bad"></div></div></div>
+              <div class="text-xs muted">Ignoring trust levels, <b style="color:var(--text)" x-text="whatif(threshold).any"></b> of <span x-text="whatif(threshold).total"></span> would clear the threshold and <b style="color:var(--text)" x-text="whatif(threshold).anyBad"></b> of those went bad.</div>
+              <div id="whatif" class="h-44"></div></div>
+          </div>
+        </div>
+      </template>
+      <!-- 8. ABOUT -->
+      <template x-if="route.name === 'about'">
+        <div class="about space-y-10 pb-6">
+          <!-- hero: plain-language pitch beside the loop diagram -->
+          <section class="ab-hero">
+            <div class="space-y-5">
+              <div class="ab-eyebrow">About this project</div>
+              <h1 class="ab-h1">A software factory that <span class="grad-text">grades its own work</span>, twice.</h1>
+              <p class="ab-lead">AI coding agents now write most of the code. They write it faster than people can review it. <b>This software factory decides which changes are safe to ship, checks what really happened after they shipped, and gets smarter after every mistake.</b></p>
+              <div class="grid grid-cols-3 gap-3 max-w-[620px]">
+                <div class="ab-stat"><span class="ab-stat-n" x-text="ab ? Math.round(ab.s.agent_share * 100) + '%' : '—'"></span><span>of changes written by agents</span></div>
+                <div class="ab-stat"><span class="ab-stat-n" x-text="ab ? Math.round(ab.s.ece_v1 / ab.s.ece) + '×' : '—'"></span><span>smaller prediction error after one recalibration</span></div>
+                <div class="ab-stat"><span class="ab-stat-n" style="color:var(--good)" x-text="ab ? ab.st.repeat_incidents : '—'"></span><span>incidents repeated once a test covered them</span></div>
+              </div>
+            </div>
+            <div class="ab-loop">
+<svg viewBox="-4 8 608 334" class="w-full h-auto" role="img" aria-label="The loop: write, predict, ship, verdict, learn, and back to write">
+<ellipse cx="300" cy="185" rx="215" ry="130" style="fill:none;stroke:var(--brand-accent);stroke-opacity:.45;stroke-width:2;stroke-dasharray:3 7;stroke-linecap:round"/>
+<path d="M-7,-6 L6,0 L-7,6 Z" transform="translate(426,80) rotate(24)" style="fill:var(--brand-accent)"/>
+<path d="M-7,-6 L6,0 L-7,6 Z" transform="translate(504,225) rotate(118)" style="fill:var(--brand-accent)"/>
+<path d="M-7,-6 L6,0 L-7,6 Z" transform="translate(300,315) rotate(180)" style="fill:var(--brand-accent)"/>
+<path d="M-7,-6 L6,0 L-7,6 Z" transform="translate(96,225) rotate(-118)" style="fill:var(--brand-accent)"/>
+<path d="M-7,-6 L6,0 L-7,6 Z" transform="translate(174,80) rotate(-24)" style="fill:var(--brand-accent)"/>
+<text x="300" y="171" text-anchor="middle" style="fill:var(--brand-accent);font-size:11px;font-weight:700;letter-spacing:.14em">THE LOOP</text>
+<text x="300" y="195" text-anchor="middle" style="fill:var(--text);font-size:17px;font-weight:700">Every outcome makes</text>
+<text x="300" y="217" text-anchor="middle" style="fill:var(--text);font-size:17px;font-weight:700">the next decision better</text>
+<g transform="translate(204,27)"><rect width="192" height="56" rx="14" style="fill:var(--surface);stroke:var(--agent);stroke-width:1.5"/><circle cx="26" cy="28" r="14" style="fill:var(--agent)"/><text x="26" y="33" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:800">1</text><text x="48" y="24" style="fill:var(--text);font-size:14px;font-weight:700">Write</text><text x="48" y="41" style="fill:var(--muted);font-size:11px">Agent writes a change</text></g>
+<g transform="translate(408,117)"><rect width="192" height="56" rx="14" style="fill:var(--surface);stroke:var(--brand-primary);stroke-width:1.5"/><circle cx="26" cy="28" r="14" style="fill:var(--brand-primary)"/><text x="26" y="33" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:800">2</text><text x="48" y="24" style="fill:var(--text);font-size:14px;font-weight:700">Predict</text><text x="48" y="41" style="fill:var(--muted);font-size:11px">Grade 1: how risky?</text></g>
+<g transform="translate(330,262)"><rect width="192" height="56" rx="14" style="fill:var(--surface);stroke:var(--s3);stroke-width:1.5"/><circle cx="26" cy="28" r="14" style="fill:var(--s3)"/><text x="26" y="33" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:800">3</text><text x="48" y="24" style="fill:var(--text);font-size:14px;font-weight:700">Ship</text><text x="48" y="41" style="fill:var(--muted);font-size:11px">Release it gradually</text></g>
+<g transform="translate(78,262)"><rect width="192" height="56" rx="14" style="fill:var(--surface);stroke:var(--s2);stroke-width:1.5"/><circle cx="26" cy="28" r="14" style="fill:var(--s2)"/><text x="26" y="33" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:800">4</text><text x="48" y="24" style="fill:var(--text);font-size:14px;font-weight:700">Verdict</text><text x="48" y="41" style="fill:var(--muted);font-size:11px">Grade 2: what happened?</text></g>
+<g transform="translate(0,117)"><rect width="192" height="56" rx="14" style="fill:var(--surface);stroke:var(--brand-accent);stroke-width:1.5"/><circle cx="26" cy="28" r="14" style="fill:var(--brand-accent)"/><text x="26" y="33" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:800">5</text><text x="48" y="24" style="fill:var(--text);font-size:14px;font-weight:700">Learn</text><text x="48" y="41" style="fill:var(--muted);font-size:11px">Improve checks &amp; trust</text></g>
+</svg>
+            </div>
+          </section>
+
+          <!-- four ideas, each with a small picture -->
+          <section class="space-y-4">
+            <div><div class="ab-eyebrow">How it works</div><h2 class="ab-h2">Four ideas, in plain words</h2></div>
+
+            <div class="ab-idea">
+              <div class="ab-idea-text"><span class="ab-idea-num" style="background:var(--brand-primary)">1</span>
+                <h3>Every change gets two grades</h3>
+                <p>Before a change merges, the factory <b>predicts</b> how likely it is to cause trouble. After it ships, the factory watches it for 30 days and records a <b>verdict</b>: did it actually cause trouble?</p>
+                <p class="muted">Most pipelines stop at the first grade. Comparing the two is how this one learns.</p></div>
+              <div class="ab-vis">
+                <div class="ab-vis-cap">A real story from the simulation: <a class="chip" href="#/changes/PR-4127">PR-4127</a></div>
+                <div class="ab-tl">
+                  <div class="ab-tl-side"><div class="ab-tl-h">Before merge · prediction</div>
+                    <div class="ab-grade" style="--c:var(--good)"><span class="ab-grade-n">4%</span><span>chance of trouble<br><b>Auto-merged</b></span></div></div>
+                  <div class="ab-tl-mid"><span>merge</span><span>deploy</span></div>
+                  <div class="ab-tl-side"><div class="ab-tl-h">30 days later · verdict</div>
+                    <div class="ab-grade" style="--c:var(--bad)"><span class="ab-grade-n">⚠</span><span>caused an incident<br><a class="chip" href="#/incidents/INC-2291">INC-2291</a></span></div></div>
+                </div>
+                <div class="ab-mismatch">The grades disagree, so the factory treats this as a lesson: the gate is adjusted, the agent's trust drops, and a new test is written.</div>
+              </div>
+            </div>
+
+            <div class="ab-idea">
+              <div class="ab-idea-text"><span class="ab-idea-num" style="background:var(--s3)">2</span>
+                <h3>It checks whether its predictions are honest</h3>
+                <p>A good weather forecaster who says "20% chance of rain" is right about 20% of the time. The factory holds its risk predictions to the same standard, using hundreds of real outcomes.</p>
+                <p class="muted" x-show="ab">The first version said <b style="color:var(--text)" x-text="ab ? Math.round(ab.cal.v1.bins[0].mean_p * 100) + '%' : ''"></b> risk for changes that went bad <b style="color:var(--text)" x-text="ab ? Math.round(ab.cal.v1.bins[0].rate * 100) + '%' : ''"></b> of the time. After recalibrating, predictions sit on the line.</p></div>
+              <div class="ab-vis">
+                <div class="ab-vis-cap">Predicted risk vs what actually happened <a class="chip" href="#/evals">Eval the Evals</a></div>
+                <div id="ab-rel" class="h-[230px]"></div>
+              </div>
+            </div>
+
+            <div class="ab-idea">
+              <div class="ab-idea-text"><span class="ab-idea-num" style="background:var(--agent)">3</span>
+                <h3>Agents earn trust, like a new hire</h3>
+                <p>An agent starts out with a human checking its work. A clean track record on a service earns it more freedom <b>on that service</b>. Causing a serious incident takes freedom away, automatically.</p>
+                <p class="muted">Nobody sets these levels by hand. They are recalculated from results.</p></div>
+              <div class="ab-vis">
+                <div class="ab-vis-cap">The trust ladder, and one agent's fall <a class="chip" href="#/trust">Trust Ledger</a></div>
+                <div class="ab-ladder">
+                  <template x-for="(l, i) in [['Observe', 'A human reviews everything'], ['Supervised', 'Auto-merge on low-stakes services'], ['Gated', '…and on standard services'], ['Trusted', '…and on critical ones, like payments'], ['Autonomous', 'Most freedom (never on critical)']]">
+                    <div class="ab-step" :style="`--h:${34 + i * 22}px;--i:${i}`" :class="{ was: i === 3, now: i === 1 }">
+                      <div class="ab-step-tag" x-show="i === 3">before</div><div class="ab-step-tag now" x-show="i === 1">after</div>
+                      <div class="ab-step-bar"><span x-text="'L' + i"></span></div>
+                      <div class="ab-step-name" x-text="l[0]"></div><div class="ab-step-desc" x-text="l[1]"></div></div>
+                  </template>
+                </div>
+                <div class="ab-fall"><span class="ab-fall-arrow">↓ 2 levels</span> agent:forge on payments-svc, after its change caused <a class="chip" href="#/incidents/INC-2291">INC-2291</a></div>
+              </div>
+            </div>
+
+            <div class="ab-idea">
+              <div class="ab-idea-text"><span class="ab-idea-num" style="background:var(--s2)">4</span>
+                <h3>Every mistake becomes a permanent test</h3>
+                <p>When something breaks in production, the factory replays the failure and turns it into a test. Every future change to that service must pass it, so <b>the same bug cannot ship twice</b>.</p></div>
+              <div class="ab-vis">
+                <div class="ab-vis-cap">From incident to protection <a class="chip" href="#/incidents/INC-2291">Incident to Eval</a></div>
+                <div class="ab-flow">
+                  <div class="ab-flow-step" style="--c:var(--bad)"><div class="ab-flow-k">The mistake</div><a class="chip" href="#/incidents/INC-2291">INC-2291</a><div>Customers charged twice</div></div>
+                  <div class="ab-flow-arrow">→</div>
+                  <div class="ab-flow-step" style="--c:var(--brand-accent)"><div class="ab-flow-k">The new test</div><a class="chip" href="#/incidents/INC-2291">REG-118</a><div>Replays the failing request</div></div>
+                  <div class="ab-flow-arrow">→</div>
+                  <div class="ab-flow-step" style="--c:var(--good)"><div class="ab-flow-k">The payoff</div><a class="chip" href="#/changes/PR-4318">PR-4318</a><div>Same bug, stopped before merge</div></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center" x-show="ab">
+                  <div class="ab-mini"><b x-text="ab?.st.generated"></b><span>incidents turned into tests</span></div>
+                  <div class="ab-mini"><b x-text="ab?.st.pre_merge_catches"></b><span>bad changes stopped by them</span></div>
+                  <div class="ab-mini"><b style="color:var(--good)" x-text="ab?.st.repeat_incidents"></b><span>repeat incidents</span></div></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- comparison -->
+          <section class="space-y-4">
+            <div><div class="ab-eyebrow">What makes it different</div><h2 class="ab-h2">Most software factories are a straight line. This one is a loop.</h2></div>
+            <div class="ab-cmp">
+              <div class="ab-cmp-head"></div>
+              <div class="ab-cmp-head typ">
+                <svg viewBox="0 0 220 40" class="h-9"><line x1="12" y1="20" x2="196" y2="20" style="stroke:var(--muted);stroke-width:2"/>
+                  <circle cx="16" cy="20" r="6" style="fill:var(--muted)"/><circle cx="76" cy="20" r="6" style="fill:var(--muted)"/><circle cx="136" cy="20" r="6" style="fill:var(--muted)"/>
+                  <path d="M190,13 L204,20 L190,27 Z" style="fill:var(--muted)"/></svg>
+                <div class="ab-cmp-title">A typical software factory</div><div class="ab-cmp-sub">Check, merge, done</div></div>
+              <div class="ab-cmp-head ours">
+                <svg viewBox="0 0 220 40" class="h-9"><ellipse cx="110" cy="20" rx="90" ry="14" style="fill:none;stroke:var(--brand-accent);stroke-width:2;stroke-dasharray:3 5"/>
+                  <circle cx="20" cy="20" r="6" style="fill:var(--agent)"/><circle cx="110" cy="6" r="6" style="fill:var(--brand-primary)"/><circle cx="200" cy="20" r="6" style="fill:var(--s3)"/><circle cx="110" cy="34" r="6" style="fill:var(--s2)"/></svg>
+                <div class="ab-cmp-title">This software factory</div><div class="ab-cmp-sub">Predict, ship, check, learn</div></div>
+              <template x-for="r in [
+                ['Grading a change', 'Pass or fail, before merge', 'A risk score before merge, and a verdict after deploy'],
+                ['After it ships', 'Out of sight once merged', 'Watched for 30 days, outcome recorded'],
+                ['Are the checks any good?', 'Assumed', 'Measured: what each check catches, misses and costs'],
+                ['What agents may do', 'Fixed settings, the same everywhere', 'Earned per service, and taken away automatically'],
+                ['After an incident', 'A write-up nobody rereads', 'A new test that blocks the same bug forever'],
+                ['How success is measured', 'Number of changes shipped', 'Cost per change that stayed healthy']]">
+                <div class="contents">
+                  <div class="ab-cmp-k" x-text="r[0]"></div>
+                  <div class="ab-cmp-c typ"><span class="ab-x">✕</span><span x-text="r[1]"></span></div>
+                  <div class="ab-cmp-c ours"><span class="ab-ok">✓</span><span x-text="r[2]"></span></div></div>
+              </template>
+            </div>
+          </section>
+
+          <!-- explore -->
+          <section class="space-y-4">
+            <div><div class="ab-eyebrow">See it for yourself</div><h2 class="ab-h2">Explore the factory</h2>
+              <p class="muted mt-1">Each page answers one question. Every number is simulated from a fixed seed, so the demo is the same on every run.</p></div>
+            <div class="grid grid-cols-4 gap-3">
+              <template x-for="(n, i) in NAV" :key="n.id">
+                <a :href="'#/' + n.id" class="ab-page"><span class="ab-page-icon" x-html="n.icon"></span>
+                  <span class="ab-page-n" x-text="String(i + 1).padStart(2, '0')"></span>
+                  <span class="font-bold" x-text="n.label"></span><span class="muted text-[13px]" x-text="n.q"></span></a>
+              </template>
+              <a href="#/floor" class="ab-page ab-start"><span class="text-[11px] font-bold tracking-[.12em] uppercase opacity-80">Start the tour</span>
+                <span class="text-lg font-extrabold leading-6">Begin on the Factory Floor →</span><span class="text-[13px] opacity-85">Then follow PR-4318 from prediction to verdict.</span></a>
+            </div>
+          </section>
+        </div>
+      </template>
+    </main>
+  </div>
+</div>
+
+<!-- explain drawer + hotspots -->
+<div x-show="explain" x-transition.opacity class="fixed right-4 top-16 w-[340px] card p-4 z-[70] shadow-2xl space-y-3" style="border-color:var(--brand-accent)">
+  <div class="flex justify-between items-center"><div class="font-semibold">How this works</div><button class="muted" @click="toggleExplain()">✕</button></div>
+  <template x-for="(p, k) in points"><div class="flex gap-3"><span class="w-6 h-6 flex-none rounded-full grid place-items-center text-xs font-extrabold" style="background:var(--brand-accent);color:#04121a" x-text="k + 1"></span>
+    <div><div class="font-semibold text-sm" x-text="p[0]"></div><div class="text-xs muted leading-5" x-text="p[1]"></div></div></div></template>
+</div>
+<template x-for="s in spots" :key="s.n"><div><div class="hs-ring" :style="`left:${s.left - 3}px;top:${s.top - 3}px;width:${s.w + 6}px;height:${s.h + 6}px`"></div><div class="hotspot" :style="`left:${s.x}px;top:${s.y}px`" x-text="s.n"></div></div></template>
+
+</div>
+
+<script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<script>window.Alpine || document.write('<script src="vendor/alpine.min.js"><\/script>')</script>
+</body>
+</html>
