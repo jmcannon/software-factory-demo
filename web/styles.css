@@ -135,7 +135,7 @@ table.t th { font-size: 11px; color: var(--muted); font-weight: 600; text-transf
 
 .ab-idea { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px; align-items: center; padding: 26px 28px; border-radius: 16px;
            background: var(--surface); border: 1px solid var(--border); }
-.ab-idea:nth-of-type(odd) .ab-idea-text { order: 2; }
+.ab-idea:nth-of-type(even) .ab-idea-text { order: 2; }
 .ab-idea-text { display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.6; }
 .ab-idea-text h3 { font-size: 21px; font-weight: 800; letter-spacing: -.015em; line-height: 1.25; }
 .ab-idea-num { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px; }
