@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
-from crucible import calibration, regression, trust
+from crucible import calibration, memory, regression, trust
 from crucible.evals import postmerge
 from crucible.live import HERO_DIFF, STAGES, Live
 from crucible.models import BAD
@@ -77,7 +77,7 @@ def meta():
     w = S["w"]
     return {"authors": {a.id: asdict(a) for a in w.authors.values()}, "services": {s.id: asdict(s) for s in w.services.values()},
             "stages": STAGES, "levels": trust.LEVELS, "grid": trust.GRID, "regs": {r.id: r.incident for r in w.regs},
-            "recent": [c.id for c in reversed(w.changes[-300:])]}
+            "recent": [c.id for c in reversed(w.changes[-300:])], "mems": {e["id"]: e["agent"] for e in mem()["edits"]}}
 
 
 @app.get("/api/floor")
@@ -186,6 +186,15 @@ def trust_grid():
     return {"rows": rows, "events": [asdict(e) for e in sorted(w.trust_events, key=lambda e: -e.day)], "rules": w.cfg["trust"]}
 
 
+def mem():
+    return cached("memory", lambda: memory.build(S["w"]))
+
+
+@app.get("/api/memory")
+def agent_memory():
+    return mem()
+
+
 def incident_row(i):
     w = S["w"]
     c = w.by_id[i.change]
@@ -253,6 +262,8 @@ def policy():
               ("default:  { strategy", "canaries", [c.id for c in recent if c.deployment["strategy"] == "canary"]),
               ("window_days: 30", "fates labelled", [c.id for c in recent if c.fate.observed(c.merged) != "pending"]),
               ("promote:", "promotions", [f"{e.author} {e.service}" for e in w.trust_events if e.day >= -30 and e.to_level > e.from_level]),
+              ("block_if:", "memory edits blocked", [e["id"] for e in mem()["edits"] if e["decision"] == "block"]),
+              ("org_edits:", "awaiting approval", [e["id"] for e in mem()["edits"] if e["decision"] == "human_review"]),
               ("demote:", "demotions", [f"{e.author} {e.service}" for e in w.trust_events if e.day >= -30 and e.to_level < e.from_level])]
     whatif = [[round(c.gate.p_bad, 3), int(c.trust >= 3), int(c.fate.label in ("perf_regression", "reverted", "incident"))]
               for c in w.changes if c.tier == "critical" and c.author.startswith("agent") and c.fate.observed(c.merged) != "pending"]

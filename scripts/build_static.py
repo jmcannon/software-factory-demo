@@ -46,7 +46,7 @@ def build(out):
             dest.write_text(json.dumps(r.json(), separators=(",", ":")))
 
         w = api.S["w"]
-        for route in ("summary", "meta", "floor", "trust", "incidents", "policy"):
+        for route in ("summary", "meta", "floor", "trust", "memory", "incidents", "policy"):
             save(f"/api/{route}")
         for n in WINDOWS:
             save(f"/api/outcomes?window={n}")

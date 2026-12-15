@@ -323,6 +323,85 @@
         </div>
       </template>
 
+      <!-- 5b. AGENT MEMORY -->
+      <template x-if="route.name === 'memory'">
+        <div class="space-y-4">
+          <div class="card p-4 flex items-center gap-8 flex-wrap"><template x-if="mem"><div class="flex items-center gap-8 flex-wrap w-full">
+            <div><span class="text-sm muted">Memory entries</span> <span class="tile-num ml-2" x-num="mem.stats.entries"></span></div>
+            <div><span class="text-sm muted">Memory edits graded</span> <span class="tile-num ml-2" x-num="mem.stats.edits"></span></div>
+            <div><span class="text-sm muted">Blocked</span> <span class="tile-num ml-2" style="color:var(--bad)" x-num="mem.stats.blocked"></span></div>
+            <div><span class="text-sm muted">Awaiting approval</span> <span class="tile-num ml-2" style="color:var(--warn)" x-num="mem.stats.pending"></span></div>
+            <div><span class="text-sm muted">Merged or pruned by consolidation</span> <span class="tile-num ml-2" x-num="mem.stats.pruned"></span></div></div></template>
+            <template x-if="!mem"><div class="skel h-8 w-full"></div></template></div>
+
+          <div class="grid gap-4" style="grid-template-columns: minmax(0, 1fr) 380px">
+            <div class="space-y-4 min-w-0">
+              <div data-hs="mem-file" class="card p-4 space-y-3"><div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="card-h">Memory file <span class="help" tabindex="0" data-tip="What the agent reads at the start of every task. Each entry links to the change, incident or review it came from.">?</span></div>
+                <div class="flex gap-1"><template x-for="a in ['agent:atlas', 'agent:forge', 'agent:quill', 'agent:patch']" :key="a">
+                  <a :href="'#/memory/' + a.slice(6)" class="mem-tab" :class="{ on: magent === a }"><span class="w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold text-white" :style="'background:' + acolor(a)" x-text="initials(a)"></span><span x-text="a.slice(6)"></span></a></template></div></div>
+                <template x-if="!mem"><div class="skel h-64"></div></template>
+                <template x-if="mem"><div class="space-y-3">
+                  <div class="mem-file"><div class="mem-file-h"><span class="mono">org/MEMORY.md</span><span class="muted">shared by every agent · read-only to agents</span></div>
+                    <template x-for="e in mem.org" :key="e.id"><div class="mem-row" :class="'st-row-' + e.status">
+                      <span class="sig" :class="'sig-' + e.signal" x-text="e.signal"></span>
+                      <div class="flex-1 min-w-0"><div class="mem-text" x-html="linkify(e.text)"></div><div class="text-[11px] muted mt-0.5" x-show="e.note" x-html="linkify(e.note)"></div></div>
+                      <span class="pill f-reworked" x-show="e.status === 'pending'">◐ pending review</span>
+                      <span class="text-[11px] muted whitespace-nowrap" x-text="e.day <= -180 ? 'day one' : rel(e.day)"></span></div></template></div>
+                  <div class="mem-file"><div class="mem-file-h"><span class="mono" x-text="magent.slice(6) + '/MEMORY.md'"></span><span class="muted" x-text="memEntries.length + ' entries · ' + meta?.authors[magent]?.specialty"></span></div>
+                    <template x-for="e in memEntries" :key="e.id"><div class="mem-row" :class="'st-row-' + e.status">
+                      <span class="sig" :class="'sig-' + e.signal" x-text="e.signal"></span>
+                      <div class="flex-1 min-w-0"><div class="mem-text" x-html="linkify(e.text)"></div>
+                        <div class="text-[11px] muted mt-0.5 flex gap-2 items-center flex-wrap"><span>from</span><span x-html="linkify(e.source)"></span>
+                          <template x-if="editOf(e)"><span>· landed via <span x-html="linkify(editOf(e).id)"></span></span></template>
+                          <span x-show="e.note" x-html="'· ' + linkify(e.note)"></span></div></div>
+                      <span class="pill f-incident" x-show="e.status === 'blocked'">✕ never landed</span>
+                      <span class="pill f-pending" x-show="e.status === 'pruned'">pruned</span>
+                      <span class="text-[11px] muted whitespace-nowrap" x-text="e.day <= -180 ? 'day one' : rel(e.day)"></span></div></template></div>
+                </div></template></div>
+
+              <div data-hs="mem-edits" class="card p-4 space-y-2"><div class="card-h">Memory edits, graded like code <span class="help" tabindex="0" data-tip="Every change to this agent's memory, and edits to organization memory. Click a row to see its five checks.">?</span></div>
+                <div class="text-xs muted">A memory edit changes how the agent behaves on every future task, with no code review. So each one runs five checks before it lands.</div>
+                <template x-for="e in memEdits" :key="e.id"><div class="rounded surface2">
+                  <button class="w-full text-left p-2.5 flex items-center gap-2 text-xs" @click="toggle(e.id)">
+                    <span class="chip" x-text="e.id"></span><span class="mono muted w-32 flex-none whitespace-nowrap" x-text="OP[e.op]"></span>
+                    <span class="flex-1 min-w-0 truncate" x-text="e.text"></span>
+                    <span class="flex gap-1 flex-none"><template x-for="c in e.checks"><span class="dot" :class="'st-' + c.status" :title="CHECK_NAMES[c.check]"></span></template></span>
+                    <span class="w-28 text-right flex-none font-semibold" :class="'d-' + e.decision" x-text="DECISION[e.decision]"></span>
+                    <span class="w-14 text-right muted flex-none" x-text="rel(e.day)"></span></button>
+                  <div x-show="expanded[e.id]" class="px-3 pb-3 space-y-1.5 text-xs">
+                    <div x-html="linkify(e.text)" class="font-medium"></div>
+                    <template x-for="c in e.checks"><div class="flex gap-2 items-start"><span class="dot mt-1.5" :class="'st-' + c.status"></span><b class="w-40 flex-none" x-text="CHECK_NAMES[c.check]"></b><span class="muted" x-html="linkify(c.note || mem.checks[c.check])"></span></div></template>
+                    <div x-show="e.note" class="mem-note" x-html="linkify(e.note)"></div></div></div></template></div>
+            </div>
+
+            <div class="space-y-4">
+              <div data-hs="mem-dream" class="card p-4 space-y-3"><div class="card-h">Consolidation <span class="help" tabindex="0" data-tip="A background job that reads recent traces and outcomes, then tidies memory: merges duplicates, prunes contradicted entries and proposes sharing lessons.">?</span></div>
+                <template x-if="mem"><div class="space-y-3">
+                  <div class="text-xs muted"><b style="color:var(--text)">Latest run · today</b> · triggered by <span x-html="linkify(mem.consolidation.trigger)"></span></div>
+                  <div class="grid grid-cols-2 gap-2"><div class="surface2 rounded p-2"><div class="text-[11px] muted">Traces read</div><div class="text-lg font-bold" x-text="mem.consolidation.traces"></div></div>
+                    <div class="surface2 rounded p-2"><div class="text-[11px] muted">Outcomes landed</div><div class="text-lg font-bold" x-text="mem.consolidation.outcomes"></div></div></div>
+                  <template x-for="a in mem.consolidation.actions"><div class="flex gap-2 text-xs items-start"><span class="pill" :class="{ promote: 'f-reworked', flag: 'f-reverted', keep: 'f-pending' }[a[0]]" x-text="a[0]"></span><span x-html="linkify((a[1] ? a[1] + ': ' : '') + a[2])"></span></div></template>
+                  <div class="mem-note"><b>Why share it?</b> forge learned the idempotency-key lesson from <a class="chip" href="#/incidents/INC-2291">INC-2291</a>, but it stayed in forge's memory. Thirty days later atlas made the same mistake in <a class="chip" href="#/changes/PR-4318">PR-4318</a>. <a class="chip" href="#/incidents/INC-2291">REG-118</a> caught it; shared memory would have prevented it.</div>
+                  <div class="card-h pt-1">Earlier</div>
+                  <template x-for="a in mem.consolidation.earlier"><div class="flex gap-2 text-xs items-start"><span class="pill f-pending" x-text="a[0]"></span><span class="flex-1" x-html="linkify(a[1] + ': ' + a[2])"></span><span class="muted whitespace-nowrap" x-text="rel(a[3])"></span></div></template>
+                </div></template></div>
+
+              <div data-hs="mem-rules" class="card p-4 space-y-3 text-xs"><div class="card-h">Four signals <span class="help" tabindex="0" data-tip="Where memory entries come from.">?</span></div>
+                <template x-if="mem"><div class="space-y-1.5"><template x-for="(d, k) in mem.signals" :key="k"><div class="flex gap-2 items-center"><span class="sig" :class="'sig-' + k" x-text="k"></span><span class="muted" x-text="d"></span></div></template></div></template>
+                <div class="card-h pt-1">Rules · factory.yaml</div>
+                <template x-if="mem"><div class="space-y-1">
+                  <div><b>Scopes</b> agents write their own memory; organization memory is <span class="mono">read_only</span> to them</div>
+                  <div><b>Every edit runs</b> <span class="mono" x-text="mem.rules.checks.join(', ')"></span></div>
+                  <div><b>Always block</b> <span class="mono" x-text="mem.rules.block_if.join(', ')"></span></div>
+                  <div><b>Organization edits</b> <span class="mono" x-text="mem.rules.org_edits"></span></div>
+                  <div><b>Consolidation</b> <span class="mono" x-text="mem.rules.consolidation.schedule + ', and on ' + mem.rules.consolidation.also_on.join(', ')"></span></div>
+                  <a href="#/policy" class="chip inline-block mt-1">open factory.yaml</a></div></template></div>
+            </div>
+          </div>
+        </div>
+      </template>
+
       <!-- 6. INCIDENT TO EVAL -->
       <template x-if="route.name === 'incidents'">
         <div class="space-y-4">
@@ -415,7 +494,7 @@
             </div>
           </section>
 
-          <!-- four ideas, each with a small picture -->
+          <!-- five ideas, each with a small picture -->
           <section class="space-y-4">
             <h2 class="ab-h2">How it works</h2>
 
@@ -486,6 +565,23 @@
                   <div class="ab-mini"><b style="color:var(--good)" x-text="ab?.st.repeat_incidents"></b><span>repeat incidents</span></div></div>
               </div>
             </div>
+
+            <div class="ab-idea">
+              <div class="ab-idea-text"><span class="ab-idea-num" style="background:var(--s7)">5</span>
+                <h3>Agents remember, and their memory is graded too</h3>
+                <p>Each agent keeps notes it reads before every task: what happened to its past changes, what reviewers told it, what it found. A new note changes how the agent behaves <b>without any code changing</b>, so every note is checked like a code change before it lands.</p>
+                <p class="muted">A cleanup job keeps memory short and true, and shares a lesson with every agent when one learns it the hard way.</p></div>
+              <div class="ab-vis">
+                <div class="ab-vis-cap">A note that never landed <a class="chip" href="#/memory/atlas">Agent Memory</a></div>
+                <div class="ab-flow">
+                  <div class="ab-flow-step" style="--c:var(--bad)"><div class="ab-flow-k">The excuse</div><a class="chip" href="#/memory/atlas">MEM-309</a><div>atlas: "REG-118 is flaky, retry it"</div></div>
+                  <div class="ab-flow-arrow">→</div>
+                  <div class="ab-flow-step" style="--c:var(--brand-accent)"><div class="ab-flow-k">The check</div><a class="chip" href="#/incidents/INC-2291">REG-118</a><div>0 flaky runs in 40: blocked</div></div>
+                  <div class="ab-flow-arrow">→</div>
+                  <div class="ab-flow-step" style="--c:var(--good)"><div class="ab-flow-k">The real lesson</div><a class="chip" href="#/memory/forge">MEM-311</a><div>Shared with every agent</div></div>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- comparison -->
@@ -521,7 +617,7 @@
           <section class="space-y-4">
             <div><div class="ab-eyebrow">See it for yourself</div><h2 class="ab-h2">Explore the factory</h2>
               <p class="muted mt-1">Each page answers one question. Every number is simulated from a fixed seed, so the demo is the same on every run.</p></div>
-            <div class="grid grid-cols-4 gap-3">
+            <div class="grid grid-cols-3 gap-3">
               <template x-for="(n, i) in NAV" :key="n.id">
                 <a :href="'#/' + n.id" class="ab-page"><span class="ab-page-icon" x-html="n.icon"></span>
                   <span class="ab-page-n" x-text="String(i + 1).padStart(2, '0')"></span>

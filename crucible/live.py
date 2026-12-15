@@ -45,10 +45,13 @@ class Live:
                      "previous_gate": asdict(self.block), "rollout": [1, 10], "kpis": [asdict(k) | {"significant": k.significant} for k in self.kpis],
                      "done": True, "approved_by": "Priya Raman"}
         self.cards.append(self._card(h, 4, hero=True))
-        self.events.extend({"type": t, "id": h.id, "level": lv, "day": 0, "text": f"{h.id} {x}"} for t, lv, x in (
-            ("stage_change", "info", "opened by agent:atlas"), ("gate_decision", "bad", "BLOCKED by gate: REG-118 failed"),
-            ("stage_change", "info", "fix pushed: REG-118 passes"), ("gate_decision", "info", "human review (P(bad) 0.14), approved by Priya Raman"),
-            ("rollout_step", "info", "feature flag at 10%: p95 −38 ms")))
+        story = [("stage_change", "info", f"{h.id} opened by agent:atlas"), ("gate_decision", "bad", f"{h.id} BLOCKED by gate: REG-118 failed"),
+                 ("memory", "bad", "MEM-309 BLOCKED: agent:atlas tried to remember that REG-118 is flaky"),
+                 ("stage_change", "info", f"{h.id} fix pushed: REG-118 passes"),
+                 ("gate_decision", "info", f"{h.id} human review (P(bad) 0.14), approved by Priya Raman"),
+                 ("memory", "info", "MEM-311 proposed by consolidation: share the INC-2291 lesson with every agent (human review)"),
+                 ("rollout_step", "info", f"{h.id} feature flag at 10%: p95 −38 ms")]
+        self.events.extend({"type": t, "id": h.id, "level": lv, "day": 0, "text": x} for t, lv, x in story)
 
     # ---- cards and events ----------------------------------------------------------------
     def _card(self, c, stage, hero=False):

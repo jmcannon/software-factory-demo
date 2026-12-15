@@ -40,3 +40,11 @@ trust:
   promote:  { min_changes: 12, max_bad_rate: 0.08, no_incident_sev_at_most: 2, window_days: 45 }
   demote:   { on_incident_sev_at_most: 2, levels: 2 }
   max_level: { critical: 3, standard: 4, low: 4 }
+
+memory:
+  scopes: { agent: read_write, org: read_only }   # agents read organization memory; only an approved edit writes to it
+  edits_are_changes: true                          # every memory edit runs these checks before it lands
+  checks: [replay, regression, contradiction, weakens_eval, scope]
+  block_if: [weakens_eval]
+  org_edits: human_review
+  consolidation: { schedule: "nightly 02:00", also_on: [incident_resolved, change_approved], prune: contradicted }

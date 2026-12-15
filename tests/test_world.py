@@ -42,16 +42,19 @@ def test_api_smoke():
     import api
     with TestClient(api.app) as client:
         for path in ["summary", "meta", "floor", "changes", "changes/PR-4318", "changes/PR-4127", "outcomes", "calibration",
-                     "trust", "incidents", "incidents/INC-2291", "policy"]:
+                     "trust", "memory", "incidents", "incidents/INC-2291", "policy"]:
             assert client.get(f"/api/{path}").status_code == 200, path
         sc = client.get("/api/changes/PR-4318").json()
         assert sc["similar"][0]["id"] == "PR-4127" and sc["similar"][0]["fate"] == "incident"
         assert client.post("/api/incidents/INC-2340/generate-eval").json()["created"]
+        m = client.get("/api/memory").json()
+        assert {e["id"]: e["decision"] for e in m["edits"]}["MEM-309"] == "block"
+        assert client.get("/api/meta").json()["mems"]["MEM-311"] == "agent:forge"
 
 
 def test_static_build(tmp_path):
     from scripts.build_static import build
     assert build(tmp_path) > 1000
-    for f in ["index.html", "app.js", "api/meta.json", "api/outcomes.30.json", "api/changes/PR-4318.json",
+    for f in ["index.html", "app.js", "api/meta.json", "api/outcomes.30.json", "api/changes/PR-4318.json", "api/memory.json",
               "api/incidents/INC-2340/generate-eval.json"]:
         assert (tmp_path / f).exists(), f

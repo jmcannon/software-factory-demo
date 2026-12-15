@@ -22,15 +22,16 @@ The site is plain files: `scripts/build_static.py` asks the FastAPI app (`api.py
 - **Tests:** `.venv/bin/python -m pytest -q` checks determinism, the hero storyline, every API route, and the static build.
 - **Branding:** replace the CSS variables at the top of `web/styles.css` and drop your own logo into `web/assets/logo.svg`.
 
-## Demo path (about 6 minutes)
+## Demo path (about 7 minutes)
 
 1. **Factory Floor:** about 66% of changes come from agents. PR-4318 sits in Rollout.
 2. **Change Scorecard, PR-4318:** blocked on its first attempt when REG-118 failed, then human-approved after the fix; 86% safe, and PR-4127 at the top of similar past changes with an incident badge.
 3. **Incident to Eval, INC-2291:** how REG-118 was generated. Click **Generate regression eval** on INC-2340 to show it live.
 4. **Trust Ledger:** forge × payments-svc, demoted from 3 to 1 by rule, with the evidence.
-5. **Eval the Evals:** gate v1 vs v2 reliability diagram, plus the ignored-finding list topped by PR-4203.
-6. **Outcomes:** agents vs humans on failure rate and cost per good change.
-7. **Policy:** drag the what-if slider.
+5. **Agent Memory:** atlas's memory file. MEM-309 ("REG-118 is flaky") was blocked because it would weaken an eval; on forge, MEM-311 proposes sharing the INC-2291 lesson with every agent.
+6. **Eval the Evals:** gate v1 vs v2 reliability diagram, plus the ignored-finding list topped by PR-4203.
+7. **Outcomes:** agents vs humans on failure rate and cost per good change.
+8. **Policy:** drag the what-if slider.
 
 ## How it fits together
 
@@ -42,6 +43,7 @@ The site is plain files: `scripts/build_static.py` asks the FastAPI app (`api.py
 | `crucible/trust.py` | Replays history through the promote and demote rules; the INC-2291 demotion falls out of them |
 | `crucible/evals/postmerge.py` | Rollouts, KPI attribution with 95% intervals, DORA, survival, cost per good change |
 | `crucible/regression.py` | Incident to regression eval |
+| `crucible/memory.py` | Agent Memory concept view: scripted memory files, graded memory edits, consolidation |
 | `crucible/live.py` | Factory Floor snapshot: in-flight cards, recent events, PR-4318's blocked-then-approved state |
 | `api.py` | FastAPI routes, one per view |
 | `scripts/build_static.py` | Saves every route's answer as JSON for the static site |

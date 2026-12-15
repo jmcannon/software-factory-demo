@@ -6,6 +6,7 @@ const NAV = [
   { id: 'outcomes', label: 'Outcomes', q: 'What happened to what we shipped?', icon: I('<path d="M3 20h18"/><path d="m4 16 5-5 4 3 7-8"/>') },
   { id: 'evals', label: 'Eval the Evals', q: 'Can we trust the gate?', icon: I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12 20 4"/>') },
   { id: 'trust', label: 'Trust Ledger', q: 'Who is allowed to do what, and why?', icon: I('<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>') },
+  { id: 'memory', label: 'Agent Memory', q: 'What have the agents learned, and who checked it?', icon: I('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/>') },
   { id: 'incidents', label: 'Incident to Eval', q: 'Does every failure make us stronger?', icon: I('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>') },
   { id: 'policy', label: 'Policy', q: 'What are the rules, and what did they do?', icon: I('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="m10 12-2 2 2 2m4-4 2 2-2 2"/>') },
 ];
@@ -29,6 +30,10 @@ const EXPLAIN = {
   trust: [['The grid', 'Each agent holds a level (0-4) per service. Levels gate what it may do there.', 'tr-grid'],
     ['Earned and revoked', 'Levels move only by rule: promotions need a clean record, an incident at sev 2 or worse demotes two levels.', 'tr-detail'],
     ['Rules as code', 'The thresholds come from factory.yaml.', 'tr-rules']],
+  memory: [['Memory file', 'What the agent reads at the start of every task. Organization memory is shared and read-only; agent memory is its own. Each entry is tagged with the signal that produced it.', 'mem-file'],
+    ['Edits are changes', 'A memory edit changes behaviour without changing code, so it runs five checks first. An edit that would weaken an eval is blocked, whatever else it scores.', 'mem-edits'],
+    ['Consolidation', 'A job reads recent traces and outcomes, merges duplicates, prunes contradicted entries and proposes sharing lessons across agents.', 'mem-dream'],
+    ['Rules as code', 'The memory rules come from factory.yaml, next to the gate and trust rules.', 'mem-rules']],
   incidents: [['Incidents', 'Every incident is joined to the change that caused it.', 'in-list'],
     ['Timeline and trace', 'Deploy, alert, rollback, resolution, and the failing trace.', 'in-detail'],
     ['Generate regression eval', 'One click turns the trace into an eval that every future change to the service must pass.', 'in-gen'],
@@ -70,6 +75,11 @@ const INTRO = {
     items: [['The grid', 'Agents down the side, services across the top. Each cell shows the current level (**L0 to L4**) and a sparkline of the last six months.'],
       ['The evidence', 'Click any cell to see every promotion and demotion, the rule that triggered it, and the changes behind it.'],
       ['The rules', 'Promotion and demotion thresholds straight from the policy file, and what each level allows.']] },
+  memory: { title: 'What the agents have learned, and who checked it',
+    what: 'Each agent keeps a **memory file** it reads before every task, fed by its outcomes, review notes and discoveries. A memory edit changes how an agent behaves **without any code changing**, so the factory grades every edit the way it grades a pull request.',
+    items: [['Memory file', 'Pick an agent to see what it remembers, where each lesson came from (PR-, INC- and review links), and what was pruned.'],
+      ['Memory edits', 'Every change to memory, with its five checks and the decision. MEM-309 shows why this matters: atlas tried to remember that **REG-118 is flaky**, and the gate blocked it.'],
+      ['Consolidation', 'The cleanup job that keeps memory short and true, and proposes **sharing a lesson with every agent** when one agent learns it the hard way.']] },
   incidents: { title: 'Every failure becomes a permanent test',
     what: 'When something breaks, the factory turns the failure into a **regression eval** that every future change to that service must pass, so **the same bug cannot ship twice**.',
     items: [['The payoff', 'How many regression evals have been created from incidents, and how many incidents have repeated since. **The goal is zero.**'],
@@ -80,6 +90,9 @@ const INTRO = {
     items: [['The policy file', 'The badge at the end of each rule counts **how often it fired** in the last 30 days. Click one to see which changes.'],
       ['What-if simulator', 'Move the slider to change the auto-merge risk threshold for critical services, and see **how many past changes would have slipped through** and gone bad.']] },
 };
+const SIGNAL = { seed: 'seed', feedback: 'feedback', outcome: 'outcome', discovery: 'discovery' };
+const CHECK_NAMES = { replay: 'Trajectory replay', regression: 'Regression evals', contradiction: 'Contradiction check', weakens_eval: 'Weakens an eval?', scope: 'Scope and approver' };
+const OP = { add: '+ add', remove: '− remove', update: '↺ merge', promote: '⇡ share org-wide' };
 const STAGE_TIPS = ['The agent or engineer has picked up the task.', 'Code is being written and pushed.', 'Seven automated checks score the change before it can merge.',
   'Policy decides: auto-merge, human review, or block.', 'The change is released to users gradually while health metrics are watched.', 'Fully released. The factory keeps watching it for 30 days.'];
 const FATE = { clean: '✓ clean', reworked: '↺ reworked', perf_regression: '⏱ perf regression', reverted: '⟲ reverted', incident: '⚠ incident', pending: '◔ watching' };
@@ -123,8 +136,8 @@ document.addEventListener('alpine:init', () => {
   });
 
   Alpine.data('app', () => ({
-    NAV, FATE, DECISION, EVAL_NAMES, INTRO, STAGE_TIPS, introClosed: JSON.parse(localStorage.introClosed || '{}'), route: { name: 'floor', id: null }, range: 180,
-    meta: null, summary: null, floor: null, sc: null, out: null, cal: null, tr: null, incs: null, inc: null, pol: null,
+    NAV, FATE, DECISION, EVAL_NAMES, SIGNAL, CHECK_NAMES, OP, INTRO, STAGE_TIPS, introClosed: JSON.parse(localStorage.introClosed || '{}'), route: { name: 'floor', id: null }, range: 180,
+    meta: null, summary: null, floor: null, sc: null, out: null, cal: null, tr: null, mem: null, magent: 'agent:atlas', incs: null, inc: null, pol: null,
     explain: false, spots: [], split: false, sort: { key: 'catch_rate', dir: -1 }, cell: ['agent:forge', 'payments-svc'],
     ab: null, missing: '', gen: null, badge: null, threshold: 0.05, expanded: {}, jump: '',
 
@@ -154,6 +167,7 @@ document.addEventListener('alpine:init', () => {
       if (name === 'outcomes') this.out = await this.api(`/api/outcomes?window=${w}`);
       if (name === 'evals') this.cal = await this.api(`/api/calibration?window=${w}`);
       if (name === 'trust') this.tr = await this.api('/api/trust');
+      if (name === 'memory') { this.magent = 'agent:' + (id || 'atlas'); this.mem = this.mem || await this.api('/api/memory'); }
       if (name === 'incidents') {
         if (!id) return (location.hash = '#/incidents/INC-2291');
         this.gen = null;
@@ -210,9 +224,9 @@ document.addEventListener('alpine:init', () => {
     get points() { return EXPLAIN[this.route.name] || []; },
 
     // ---- formatting ------------------------------------------------------------------
-    link(id) { return id.startsWith('PR-') ? `#/changes/${id}` : id.startsWith('INC-') ? `#/incidents/${id}` : id.startsWith('REG-') ? `#/incidents/${this.meta?.regs[id] || ''}` : '#'; },
+    link(id) { return id.startsWith('MEM-') ? `#/memory/${(this.meta?.mems[id] || 'agent:atlas').slice(6)}` : id.startsWith('PR-') ? `#/changes/${id}` : id.startsWith('INC-') ? `#/incidents/${id}` : id.startsWith('REG-') ? `#/incidents/${this.meta?.regs[id] || ''}` : '#'; },
     rich(s) { return this.linkify(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); },
-    linkify(s) { return esc(s).replace(/\b(PR-\d+|INC-\d+|REG-\d+)\b/g, m => `<a class="chip" href="${this.link(m)}">${m}</a>`); },
+    linkify(s) { return esc(s).replace(/\b(PR-\d+|INC-\d+|REG-\d+|MEM-\d+)\b/g, m => `<a class="chip" href="${this.link(m)}">${m}</a>`); },
     who(id) { return this.meta?.authors[id]?.name || id; },
     short(id) { return id?.startsWith('agent:') ? id : this.who(id); },
     initials(id) { return id?.startsWith('agent:') ? id[6].toUpperCase() : this.who(id).split(' ').map(x => x[0]).join(''); },
@@ -327,6 +341,11 @@ document.addEventListener('alpine:init', () => {
     // ---- trust -----------------------------------------------------------------------
     get cellEvents() { return (this.tr?.events || []).filter(e => e.author === this.cell[0] && e.service === this.cell[1]); },
     stepPts(series, w = 110, h = 26) { return series.map((v, i) => `${(i / (series.length - 1) * w).toFixed(1)},${(h - 2 - v / 4 * (h - 4)).toFixed(1)}`).join(' '); },
+
+    // ---- agent memory ----------------------------------------------------------------
+    get memEntries() { return this.mem?.agents[this.magent] || []; },
+    get memEdits() { return (this.mem?.edits || []).filter(e => e.agent === this.magent || e.scope === 'org').sort((a, b) => b.day - a.day); },
+    editOf(entry) { return (this.mem?.edits || []).find(e => e.text === entry.text && e.op !== 'remove' && e.decision === 'auto_merge'); },
 
     // ---- incidents -------------------------------------------------------------------
     async generate() {
